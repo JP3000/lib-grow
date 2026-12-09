@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useGrowth } from './GrowthProvider';
 
@@ -17,6 +18,21 @@ export function DemoSheet() {
     jump,
     reset,
   } = useGrowth();
+
+  // 宽屏停靠时让主内容整体让位，而不是盖在树上。
+  useEffect(() => {
+    document.body.classList.toggle('demo-dock-open', demoOpen);
+    return () => document.body.classList.remove('demo-dock-open');
+  }, [demoOpen]);
+
+  useEffect(() => {
+    if (!demoOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDemoOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [demoOpen, setDemoOpen]);
 
   return (
     <>

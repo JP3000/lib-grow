@@ -2,6 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import {
+  applyAction,
+  applyBoost,
+  freshStart as freshStartLocal,
+  getProfile,
+  jumpToStage,
+  resetDemo,
+} from '@/lib/client-api';
 import type { ActionType, ActionResult, Profile } from '@/lib/types';
 
 export interface FxSignal {
@@ -66,12 +74,10 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch('/api/growth/me', { cache: 'no-store' });
-      if (!response.ok) throw new Error('bad response');
-      setProfile((await response.json()) as Profile);
+      setProfile(getProfile());
       setError(null);
     } catch {
-      setError('服务连接失败，请确认开发服务器正在运行');
+      setError('本地数据读取失败，请检查浏览器是否允许使用本地存储');
     } finally {
       setLoading(false);
     }
@@ -112,28 +118,15 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
     [notify],
   );
 
-  const post = useCallback(async (url: string, body: unknown): Promise<ActionResult> => {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      throw new Error(data.error || '请求失败');
-    }
-    return (await response.json()) as ActionResult;
-  }, []);
-
   const act = useCallback(
     async (type: ActionType) => {
       try {
-        handleResult(await post('/api/demo/action', { type }));
+        handleResult(applyAction(type));
       } catch {
-        notify('操作失败，请稍后再试');
+        notify('操作失败，请刷新页面后重试');
       }
     },
-    [handleResult, notify, post],
+    [handleResult, notify],
   );
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -143,25 +136,23 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
     const script: ActionType[] = ['enter', 'seat', 'borrow', 'event'];
     for (const type of script) {
       try {
-        const result = await post('/api/demo/action', { type });
+        const result = applyAction(type);
         handleResult(result);
         if (result.capped) break;
         await sleep(720);
       } catch {
-        notify('操作失败，请稍后再试');
+        notify('操作失败，请刷新页面后重试');
         break;
       }
     }
-  }, [handleResult, notify, post]);
+  }, [handleResult, notify]);
 
   // 演示剧本：清空到 0 滴的新用户，再立刻完成一次行为。
   const startFresh = useCallback(
     async (then?: ActionType) => {
       setAuto(false);
       try {
-        const response = await fetch('/api/demo/fresh', { method: 'POST' });
-        if (!response.ok) throw new Error('fresh failed');
-        const data = (await response.json()) as ActionResult;
+        const data = freshStartLocal();
         setProfile(data.profile);
         setCelebration(null);
         notify('已回到新用户，从 0 滴开始');
@@ -170,7 +161,7 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
           await act(then);
         }
       } catch {
-        notify('操作失败，请稍后再试');
+        notify('操作失败，请刷新页面后重试');
       }
     },
     [act, notify],
@@ -179,23 +170,23 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
   const boost = useCallback(
     async (amount: number) => {
       try {
-        handleResult(await post('/api/demo/boost', { amount }));
+        handleResult(applyBoost(amount));
       } catch {
-        notify('操作失败，请稍后再试');
+        notify('操作失败，请刷新页面后重试');
       }
     },
-    [handleResult, notify, post],
+    [handleResult, notify],
   );
 
   const jump = useCallback(
     async (index: number) => {
       try {
-        handleResult(await post('/api/demo/jump', { stageIndex: index }));
+        handleResult(jumpToStage(index));
       } catch {
-        notify('操作失败，请稍后再试');
+        notify('操作失败，请刷新页面后重试');
       }
     },
-    [handleResult, notify, post],
+    [handleResult, notify],
   );
 
   // 自动演示：每 1.2 秒自动完成一次行为；该类行为封顶后改为 +5 加速。
@@ -212,12 +203,12 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
       try {
         const type = types[autoIndex.current % types.length];
         autoIndex.current += 1;
-        const result = await post('/api/demo/action', { type });
+        const result = applyAction(type);
         if (cancelled) return;
 
         let final = result;
         if (result.capped) {
-          final = await post('/api/demo/boost', { amount: 5 });
+          final = applyBoost(5);
           if (cancelled) return;
         }
 
@@ -236,20 +227,17 @@ export function GrowthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [auto, handleResult, post]);
+  }, [auto, handleResult]);
 
   const reset = useCallback(async () => {
     setAuto(false);
     try {
-      const response = await fetch('/api/demo/reset', { method: 'POST' });
-      if (!response.ok) throw new Error('reset failed');
-      const data = (await response.json()) as { profile: Profile };
-      setProfile(data.profile);
+      setProfile(resetDemo());
       setCelebration(null);
       setDemoOpen(false);
       notify('演示数据已重置');
     } catch {
-      notify('重置失败，请稍后再试');
+      notify('重置失败，请刷新页面后重试');
     }
   }, [notify]);
 

@@ -1,10 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  getConfig,
+  rebuildFromLedger,
+  resetDemo,
+  updateConfig,
+} from '@/lib/client-api';
+import { useGrowth } from './GrowthProvider';
 
 type Status = { kind: 'ok' | 'err'; text: string } | null;
 
 export function AdminView() {
+  const { refresh } = useGrowth();
   const [raw, setRaw] = useState('');
   const [status, setStatus] = useState<Status>(null);
   const [loading, setLoading] = useState(true);
@@ -13,10 +21,7 @@ export function AdminView() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/config', { cache: 'no-store' });
-      if (!response.ok) throw new Error('读取配置失败');
-      const config = await response.json();
-      setRaw(JSON.stringify(config, null, 2));
+      setRaw(JSON.stringify(getConfig(), null, 2));
     } catch (error) {
       setStatus({ kind: 'err', text: error instanceof Error ? error.message : '读取配置失败' });
     } finally {
@@ -33,16 +38,11 @@ export function AdminView() {
     setStatus(null);
     try {
       const parsed = JSON.parse(raw);
-      const response = await fetch('/api/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error || '保存失败');
+      updateConfig(parsed);
+      await refresh();
       setStatus({
         kind: 'ok',
-        text: '配置已保存。新数值从下一次行为开始生效，历史流水不会被改写。',
+        text: '配置已保存到当前浏览器。新数值从下一次行为开始生效，历史流水不会被改写。',
       });
       await load();
     } catch (error) {
@@ -59,9 +59,8 @@ export function AdminView() {
     setBusy(true);
     setStatus(null);
     try {
-      const response = await fetch('/api/demo/rebuild', { method: 'POST' });
-      if (!response.ok) throw new Error('重算失败');
-      const data = (await response.json()) as { total: number };
+      const data = rebuildFromLedger();
+      await refresh();
       setStatus({
         kind: 'ok',
         text: `已从浇水账本重算完成，当前累计 ${data.total} 滴。阶段与已解锁称号不会回退。`,
@@ -77,8 +76,8 @@ export function AdminView() {
     setBusy(true);
     setStatus(null);
     try {
-      const response = await fetch('/api/demo/reset', { method: 'POST' });
-      if (!response.ok) throw new Error('重置失败');
+      resetDemo();
+      await refresh();
       await load();
       setStatus({ kind: 'ok', text: '已恢复种子数据，可以重新开始演示。' });
     } catch (error) {
@@ -91,15 +90,15 @@ export function AdminView() {
   return (
     <div className="view-inner admin">
       <p className="admin-intro">
-        这里的修改会直接写入 demo 配置：阶段阈值、行为浇水值、每日上限、称号规则都可以改，代码里没有写死任何数值。
+        这里的修改会直接写入当前浏览器的本地数据：阶段阈值、行为浇水值、每日上限、称号规则都可以改，代码里没有写死任何数值。
       </p>
 
       {status && <div className={`status ${status.kind}`}>{status.text}</div>}
 
       <div className="admin-card">
         <div className="admin-card-head">
-          <h3>growth.config.json</h3>
-          <span>{loading ? '读取中…' : '可编辑'}</span>
+          <h3>成长配置 JSON</h3>
+          <span>{loading ? '读取中…' : '仅保存在当前浏览器'}</span>
         </div>
         <textarea
           value={raw}
@@ -138,21 +137,17 @@ export function AdminView() {
 
       <div className="admin-card">
         <div className="admin-card-head">
-          <h3>接口一览</h3>
-          <span>Demo API</span>
+          <h3>数据存放</h3>
+          <span>localStorage</span>
         </div>
         <ul className="api-list">
-          <li><code>GET /api/growth/me</code><span>成长主页 ViewModel</span></li>
-          <li><code>POST /api/demo/action</code><span>模拟一次图书馆行为</span></li>
-          <li><code>POST /api/demo/boost</code><span>演示加速</span></li>
-          <li><code>POST /api/demo/jump</code><span>跳到指定阶段</span></li>
-          <li><code>POST /api/demo/rebuild</code><span>从账本重算</span></li>
-          <li><code>GET / PUT /api/config</code><span>读写成长配置</span></li>
+          <li><code>lib-grow:db:v1</code><span>配置、行为事件、浇水流水、成长快照</span></li>
+          <li><code>刷新不丢</code><span>换浏览器或清除站点数据会回到种子状态</span></li>
         </ul>
       </div>
 
       <p className="admin-footnote">
-        未解锁称号的阈值不会下发给前端，所以页面只能显示剪影和模糊提示。
+        未解锁称号的名称、图标和阈值不会进入页面 ViewModel，所以只能显示剪影和模糊提示。
       </p>
     </div>
   );

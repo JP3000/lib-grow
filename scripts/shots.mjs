@@ -72,5 +72,8 @@ await desktopShots();
 await mobileShots();
 await browser.close();
 
-const reset = await fetch(`${base}/api/demo/reset`, { method: 'POST' });
-console.log('reset:', reset.status);
+const resetPage = await browser.newPage();
+await resetPage.goto(base, { waitUntil: 'networkidle' });
+await resetPage.evaluate(() => window.localStorage.removeItem('lib-grow:db:v1'));
+await resetPage.close();
+console.log('local demo data reset');
