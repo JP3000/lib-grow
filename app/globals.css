@@ -1261,8 +1261,8 @@ button:disabled {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(30, 36, 28, 0.32);
-  backdrop-filter: blur(2px);
+  /* 演示中控台不是弹窗：不模糊、不压暗，只作为窄屏的点击关闭层。 */
+  background: rgba(30, 36, 28, 0.06);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s ease;
@@ -1923,11 +1923,52 @@ button:disabled {
 /* ---------------- responsive ---------------- */
 
 @media (min-width: 901px) {
+  .admin {
+    max-width: 900px;
+  }
+
+  .admin-card textarea {
+    min-height: 460px;
+  }
+
+  .records {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .celebrate-card {
+    width: min(340px, 86%);
+  }
+}
+
+/* 桌面/平板：控制台停靠右侧，主内容让位；无遮罩、无模糊，页面仍可交互。 */
+@media (min-width: 901px) {
+  :root {
+    --demo-dock-width: 340px;
+  }
+
+  .demo-backdrop {
+    display: none;
+  }
+
+  .site {
+    transition: padding-right 0.34s cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+
+  body.demo-dock-open .site {
+    padding-right: var(--demo-dock-width);
+  }
+
+  /* 让位后横向空间变紧，先收起主导航；1100px 以上再恢复。 */
+  body.demo-dock-open .topnav {
+    display: none;
+  }
+
   .demo-sheet {
     left: auto;
     top: 0;
     bottom: 0;
-    width: 400px;
+    width: var(--demo-dock-width);
     height: 100dvh;
     max-height: none;
     padding: 24px 24px 28px;
@@ -1947,22 +1988,15 @@ button:disabled {
   .sheet-head h3 {
     font-size: 17px;
   }
+}
 
-  .admin {
-    max-width: 900px;
+@media (min-width: 1100px) {
+  :root {
+    --demo-dock-width: 400px;
   }
 
-  .admin-card textarea {
-    min-height: 460px;
-  }
-
-  .records {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .celebrate-card {
-    width: min(340px, 86%);
+  body.demo-dock-open .topnav {
+    display: flex;
   }
 }
 

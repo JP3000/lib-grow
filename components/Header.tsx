@@ -12,7 +12,7 @@ const NAV = [
 
 export function Header() {
   const pathname = usePathname();
-  const { setDemoOpen } = useGrowth();
+  const { demoOpen, setDemoOpen } = useGrowth();
   const isAdmin = pathname === '/admin';
 
   return (
@@ -60,9 +60,14 @@ export function Header() {
               返回成长
             </Link>
           ) : (
-            <button type="button" className="demo-open" onClick={() => setDemoOpen(true)}>
+            <button
+              type="button"
+              className={`demo-open ${demoOpen ? 'is-open' : ''}`}
+              onClick={() => setDemoOpen(!demoOpen)}
+              aria-expanded={demoOpen}
+            >
               <span className="dot" aria-hidden="true" />
-              演示控制台
+              {demoOpen ? '收起控制台' : '演示控制台'}
             </button>
           )}
         </div>
